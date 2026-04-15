@@ -1,4 +1,3 @@
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 import '../models/models.dart';
@@ -835,49 +834,54 @@ class _HomeScreenState extends State<HomeScreen> {
 
   /// 打开填写障碍的对话框（WOOP 格式：IF-THEN）
   void _showObstacleDialog(DailyLever lever, int leverIndex) {
-    final obstacleController = TextEditingController();
-    final planController = TextEditingController(text: lever.plan);
+    // 解析已有的IF-THEN格式
+    String initialObstacle = lever.obstacle;
+    String initialPlan = '';
+
+    if (lever.obstacle.isNotEmpty && lever.plan.startsWith('如果')) {
+      // 尝试解析IF-THEN格式
+      final planText = lever.plan;
+      final commaIndex = planText.indexOf('，我就');
+      if (commaIndex != -1) {
+        initialObstacle = planText.substring(2, commaIndex);
+        initialPlan = planText.substring(commaIndex + 3);
+      }
+    } else if (lever.obstacle.isEmpty) {
+      initialPlan = lever.plan;
+    }
+
+    final obstacleController = TextEditingController(text: initialObstacle);
+    final planController = TextEditingController(text: initialPlan);
 
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppColors.cardBackground,
-        title: const Text('添加障碍预案'),
+        title: Text(lever.obstacle.isEmpty ? '添加应对方案' : '编辑应对方案'),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                '帮「${lever.plan}」找一个触发条件：',
-                style: TextStyle(
-                  fontSize: 13,
-                  color: AppColors.textSecondary,
-                ),
-              ),
-              const SizedBox(height: 12),
-              const Text('如果...（什么情况下容易放弃？）',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-              const SizedBox(height: 4),
+              const SizedBox(height: 8),
+              const Text('如果...'),
+              const SizedBox(height: 8),
               TextField(
                 controller: obstacleController,
                 decoration: const InputDecoration(
-                  hintText: '例如：下班太累了',
+                  hintText: '什么情况下容易放弃？',
                   border: OutlineInputBorder(),
-                  isDense: true,
                 ),
                 maxLines: 2,
               ),
-              const SizedBox(height: 12),
-              const Text('我就...（你会怎么做？）',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-              const SizedBox(height: 4),
+              const SizedBox(height: 16),
+              const Text('我就...'),
+              const SizedBox(height: 8),
               TextField(
                 controller: planController,
                 decoration: const InputDecoration(
-                  hintText: '例如：先做5分钟再说',
+                  hintText: '你会怎么做？',
                   border: OutlineInputBorder(),
-                  isDense: true,
                 ),
                 maxLines: 2,
               ),
@@ -889,29 +893,30 @@ class _HomeScreenState extends State<HomeScreen> {
             onPressed: () => Navigator.pop(ctx),
             child: const Text('取消'),
           ),
-          TextButton(
+          ElevatedButton(
             onPressed: () async {
               final obstacle = obstacleController.text.trim();
               final plan = planController.text.trim();
-              if (obstacle.isNotEmpty) {
-                final ifThen = PetService.instance.formatIfThen(obstacle, plan);
-                final old = _todayLevers[leverIndex];
-                final updated = DailyLever(
-                  id: old.id,
-                  obstacle: obstacle,
-                  plan: ifThen,
-                  order: old.order,
-                  isCompleted: old.isCompleted,
-                );
-                setState(() {
-                  _todayLevers[leverIndex] = updated;
-                });
-                final storage = await StorageService.getInstance();
-                final leverMaps = _todayLevers
-                    .map((l) => {'obstacle': l.obstacle, 'plan': l.plan})
-                    .toList();
-                await storage.saveDailyLevers(leverMaps);
-              }
+
+              final old = _todayLevers[leverIndex];
+              final updated = DailyLever(
+                id: old.id,
+                obstacle: obstacle,
+                plan: obstacle.isNotEmpty && plan.isNotEmpty
+                    ? PetService.instance.formatIfThen(obstacle, plan)
+                    : (plan.isNotEmpty ? plan : old.plan),
+                order: old.order,
+                isCompleted: old.isCompleted,
+              );
+              setState(() {
+                _todayLevers[leverIndex] = updated;
+              });
+              final storage = await StorageService.getInstance();
+              final leverMaps = _todayLevers
+                  .map((l) => {'obstacle': l.obstacle, 'plan': l.plan})
+                  .toList();
+              await storage.saveDailyLevers(leverMaps);
+
               if (ctx.mounted) Navigator.pop(ctx);
             },
             child: const Text('保存'),
@@ -941,26 +946,26 @@ class _HomeScreenState extends State<HomeScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const SizedBox(height: 20),
-              // 宠物推送通知栏（初始化完成且有推送时才显示）
-              if (!_isLoading && _currentPush != null) ...[
+              // 宠物推送通知栏
+              if (_currentPush != null) ...[
                 PetPushBanner(push: _currentPush!),
                 const SizedBox(height: 12),
               ],
               // ===== 大字问候语 =====
               _buildGreetingHeader(),
               const SizedBox(height: 28),
-              // 长期计划
+              // 长期计划 — 炭火橙左边框
               _buildWarmCard(
-                accent: const Color(0xFFE8533A),
+                accent: AppColors.primary,
                 child: _buildVisionCard(),
               ),
               const SizedBox(height: 16),
-              // 本月挑战
+              // 本月挑战 — 琥珀色左边框
               if (_monthlyBoss != null &&
                   _monthlyBoss!.month == DateTime.now().month &&
                   _monthlyBoss!.year == DateTime.now().year)
                 _buildWarmCard(
-                  accent: const Color(0xFFF5A623),
+                  accent: const Color(0xFFFFA500),
                   child: BossHpBar(
                     currentHp: _monthlyBoss!.hp,
                     maxHp: _monthlyBoss!.totalDays,
@@ -979,11 +984,12 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
               if (_monthlyBoss != null) const SizedBox(height: 16),
-              // 今日行动
-              _buildWarmCard(
-                accent: const Color(0xFFFFCC00),
-                child: _buildDailyCheckIn(),
-              ),
+              // 今日行动 — 薄荷绿左边框
+              if (_todayLevers.isNotEmpty)
+                _buildWarmCard(
+                  accent: const Color(0xFF6DBF8B),
+                  child: _buildDailyCheckIn(),
+                ),
               const SizedBox(height: 32),
             ],
           ),
@@ -1897,11 +1903,9 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
               const SizedBox(width: 12),
-              // 连续 + 累计
-              Text(
-                '连续 ',
-                style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
-              ),
+              // 连续打卡 + 累计打卡
+              Icon(Icons.bolt, size: 13, color: const Color(0xFFFFA500)),
+              const SizedBox(width: 3),
               Text(
                 '${_stats.streak} 天',
                 style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
@@ -1910,11 +1914,7 @@ class _HomeScreenState extends State<HomeScreen> {
               Container(width: 1, height: 10, color: AppColors.textLight.withValues(alpha: 0.2)),
               const SizedBox(width: 10),
               Text(
-                '累积 ',
-                style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
-              ),
-              Text(
-                '${_stats.totalCheckIns}',
+                '${_stats.totalCheckIns} 累计',
                 style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
               ),
               const Spacer(),
@@ -2037,30 +2037,34 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                         ],
                       ),
-                      if (lever.obstacle.isEmpty) ...[
-                        const SizedBox(height: 8),
-                        GestureDetector(
-                          onTap: () => _showObstacleDialog(lever, index),
-                          child: Row(
-                            children: [
-                              Icon(Icons.psychology_outlined,
-                                  size: 12,
-                                  color: const Color(0xFFFF6B35)
-                                      .withValues(alpha: 0.6)),
-                              const SizedBox(width: 4),
-                              Text(
-                                '预设应对方案',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  color: const Color(0xFFFF6B35)
-                                      .withValues(alpha: 0.6),
-                                  fontWeight: FontWeight.w500,
-                                ),
+                      const SizedBox(height: 8),
+                      GestureDetector(
+                        onTap: () => _showObstacleDialog(lever, index),
+                        child: Row(
+                          children: [
+                            Icon(
+                              lever.obstacle.isEmpty
+                                  ? Icons.psychology_outlined
+                                  : Icons.psychology,
+                              size: 12,
+                              color: lever.obstacle.isEmpty
+                                  ? const Color(0xFFFF6B35).withValues(alpha: 0.6)
+                                  : const Color(0xFFFF6B35),
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              lever.obstacle.isEmpty ? '添加应对方案' : '编辑应对方案',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: lever.obstacle.isEmpty
+                                    ? const Color(0xFFFF6B35).withValues(alpha: 0.6)
+                                    : const Color(0xFFFF6B35),
+                                fontWeight: FontWeight.w500,
                               ),
-                            ],
-                          ),
+                            ),
+                          ],
                         ),
-                      ],
+                      ),
                     ],
                   ),
                 ),
@@ -2105,14 +2109,66 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildEmptyLeversCard() {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Text(
-        '添加你的今日行动',
-        style: TextStyle(
-          fontSize: 14,
-          color: AppColors.textSecondary,
+    return Container(
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        color: AppColors.cardBackground,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: AppColors.primary.withValues(alpha: 0.3),
         ),
+      ),
+      child: Column(
+        children: [
+          Icon(
+            Icons.flag,
+            size: 40,
+            color: AppColors.primary,
+          ),
+          const SizedBox(height: 12),
+          const Text(
+            '还没有设置今日行动',
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            '点击下方「目标」标签\n设置你的每日杠杆',
+            style: TextStyle(
+              fontSize: 13,
+              color: AppColors.textSecondary,
+              height: 1.5,
+            ),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 16),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            decoration: BoxDecoration(
+              color: AppColors.primary.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: const Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.lightbulb_outline,
+                    size: 16, color: AppColors.primary),
+                SizedBox(width: 6),
+                Text(
+                  'IF-THEN格式效果更好',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: AppColors.primary,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -2389,32 +2445,6 @@ class _HomeScreenState extends State<HomeScreen> {
     final subtitle = _context != null
         ? PetService.instance.generateGreetingSubtitle(_context!)
         : '';
-    // 宠物专属logo：蛋阶段显示🥚，否则用SF Symbols图标
-    final petLogo = (_context != null && !_context!.isInEggPhase)
-        ? _context!.petEmoji
-        : '🥚';
-
-    IconData _petIcon(String emoji) {
-      switch (emoji) {
-        case '🥚': return Icons.egg_outlined;
-        case '🦊': return CupertinoIcons.hare;
-        case '🐺': return CupertinoIcons.flame;
-        case '🐰': return CupertinoIcons.hare;
-        case '🦌': return CupertinoIcons.leaf_arrow_circlepath;
-        case '🦔': return CupertinoIcons.leaf_arrow_circlepath;
-        case '🐦': return CupertinoIcons.paperplane;
-        case '🐿️': return CupertinoIcons.bolt;
-        case '🦝': return CupertinoIcons.eye;
-        case '🐻': return CupertinoIcons.house;
-        case '🐧': return CupertinoIcons.snow;
-        case '🦉': return CupertinoIcons.moon;
-        case '🐨': return CupertinoIcons.cloud;
-        case '🐼': return CupertinoIcons.circle_grid_hex;
-        case '🦋': return CupertinoIcons.sparkles;
-        case '🖤': return CupertinoIcons.moon_fill;
-        default: return CupertinoIcons.hare;
-      }
-    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -2439,41 +2469,54 @@ class _HomeScreenState extends State<HomeScreen> {
         const SizedBox(height: 10),
         // 主问候语 + 宠物 Logo
         Row(
-          crossAxisAlignment: CrossAxisAlignment.baseline,
-          textBaseline: TextBaseline.alphabetic,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Expanded(
-              child: Text(
-                greeting,
-                style: const TextStyle(
-                  fontSize: 26,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.textPrimary,
-                  height: 1.2,
-                  letterSpacing: -0.5,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    greeting,
+                    style: const TextStyle(
+                      fontSize: 26,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textPrimary,
+                      height: 1.2,
+                      letterSpacing: -0.5,
+                    ),
+                  ),
+                  if (subtitle.isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      subtitle,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: AppColors.textSecondary,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            // 宠物 Logo
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: AppColors.primary.withValues(alpha: 0.12),
+                shape: BoxShape.circle,
+              ),
+              child: Center(
+                child: Text(
+                  _petName.isNotEmpty ? _petName[0] : '🐾',
+                  style: const TextStyle(fontSize: 18),
                 ),
               ),
             ),
-            Icon(
-              _petIcon(petLogo),
-              size: 16,
-              color: AppColors.primary,
-            ),
           ],
         ),
-        if (subtitle.isNotEmpty) ...[
-          const SizedBox(height: 4),
-          Text(
-            subtitle,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 13,
-              color: AppColors.textSecondary,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-        ],
       ],
     );
   }

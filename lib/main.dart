@@ -1,4 +1,5 @@
 import 'dart:ui';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
@@ -10,6 +11,7 @@ import 'screens/annual_plan_screen.dart';
 import 'utils/notification_service.dart';
 import 'utils/storage_service.dart';
 import 'controllers/pet_mood_controller.dart';
+import 'models/behavior_models.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -38,6 +40,19 @@ void main() async {
   if (storage.getNotificationsEnabled()) {
     final notificationService = await NotificationService.getInstance();
     await notificationService.scheduleAllReports();
+  }
+
+  // 生成行为分析周报
+  if (storage.shouldGenerateBehaviorReport()) {
+    try {
+      debugPrint('[Analytics] 开始生成周报...');
+      final report = storage.generateBehaviorReport();
+      await storage.saveBehaviorReport(report);
+      debugPrint('[Analytics] 周报已生成: ${report.checkInDays}/${report.totalDays}天');
+    } catch (e) {
+      debugPrint('[Analytics] 周报生成失败: $e');
+      // 继续启动应用，不阻塞
+    }
   }
 
   runApp(const LianlemaApp());
