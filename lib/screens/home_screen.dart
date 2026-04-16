@@ -757,46 +757,71 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _showAddLeverDialog() {
     final controller = TextEditingController();
+    final obstacleController = TextEditingController();
+    final ifThenController = TextEditingController();
+
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppColors.cardBackground,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text('添加今日行动',
-            style: TextStyle(color: AppColors.textPrimary)),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          maxLines: 2,
-          style: const TextStyle(fontSize: 14, color: AppColors.textPrimary),
-          decoration: InputDecoration(
-            hintText: _monthlyBoss != null
-                ? '例如：从Boss「${_monthlyBoss!.content.split('；').first}」分解出一个行动'
-                : '写下今天要做的关键行动',
-            hintStyle: TextStyle(color: AppColors.textLight, fontSize: 13),
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-            contentPadding: const EdgeInsets.all(12),
+        title: const Text('今日行动'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              TextField(
+                controller: controller,
+                autofocus: true,
+                maxLines: 3,
+                decoration: const InputDecoration(
+                  hintText: '每天2-3件高优先级事（如"写500字""联系3个客户"），确保有效推进项目',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 16),
+              const Text('如果...（可选）', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 8),
+              TextField(
+                controller: obstacleController,
+                maxLines: 2,
+                decoration: const InputDecoration(
+                  hintText: '什么情况下容易放弃？',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 12),
+              const Text('我就...（可选）', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 8),
+              TextField(
+                controller: ifThenController,
+                maxLines: 2,
+                decoration: const InputDecoration(
+                  hintText: '你会怎么做？',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ],
           ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('取消',
-                style: TextStyle(color: AppColors.textSecondary)),
+            child: const Text('取消'),
           ),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primary,
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10)),
-            ),
             onPressed: () async {
               final text = controller.text.trim();
               if (text.isNotEmpty) {
+                final obstacle = obstacleController.text.trim();
+                final ifThen = ifThenController.text.trim();
+
                 final newLever = DailyLever(
                   id: '${DateTime.now().millisecondsSinceEpoch}',
-                  obstacle: '',
-                  plan: text,
+                  obstacle: obstacle,
+                  plan: obstacle.isNotEmpty && ifThen.isNotEmpty
+                      ? PetService.instance.formatIfThen(obstacle, ifThen)
+                      : text,
                   isCompleted: false,
                   order: _todayLevers.length,
                 );
@@ -804,7 +829,6 @@ class _HomeScreenState extends State<HomeScreen> {
                   _todayLevers.add(newLever);
                 });
                 final storage = await StorageService.getInstance();
-                // 保存到 storage
                 final leverMaps = _todayLevers
                     .map((l) => {'obstacle': l.obstacle, 'plan': l.plan})
                     .toList();
@@ -812,7 +836,7 @@ class _HomeScreenState extends State<HomeScreen> {
               }
               if (ctx.mounted) Navigator.pop(ctx);
             },
-            child: const Text('添加', style: TextStyle(color: Colors.white)),
+            child: const Text('确定'),
           ),
         ],
       ),
