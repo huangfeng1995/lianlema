@@ -44,6 +44,7 @@ class ReportService {
       xpEarned: xpEarned,
       streak: streak,
       completedContents: completedContents,
+      dailyMoment: _storage.getDailyMoment(date),
     );
   }
 

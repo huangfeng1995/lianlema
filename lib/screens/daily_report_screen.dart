@@ -32,6 +32,9 @@ class _DailyReportScreenState extends State<DailyReportScreen> {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     final report = _reportService.generateDailyReport(today);
+    if (report.dailyMoment != null) {
+      _reflectionController.text = report.dailyMoment!;
+    }
     setState(() {
       _report = report;
       _isLoading = false;
@@ -326,12 +329,15 @@ class _DailyReportScreenState extends State<DailyReportScreen> {
   }
 
   Future<void> _saveReflection() async {
-    if (_reflectionController.text.trim().isEmpty) return;
+    final text = _reflectionController.text.trim();
+    if (text.isEmpty) return;
 
     setState(() => _isSavingReflection = true);
 
-    // TODO: 保存到storage
-    await Future.delayed(const Duration(milliseconds: 500));
+    final storage = await StorageService.getInstance();
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    await storage.saveDailyMoment(today, text);
 
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(

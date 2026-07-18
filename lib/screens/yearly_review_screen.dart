@@ -75,6 +75,14 @@ class _YearlyReviewScreenState extends State<YearlyReviewScreen> {
 
     _level = stats.level;
 
+    // 加载已保存的年复盘数据（如果有）
+    final savedReview = _storage.getYearlyReview(reviewYear);
+    if (savedReview != null) {
+      _gratitudeText = savedReview['gratitude'] ?? '';
+      _yearSummary = savedReview['summary'] ?? '';
+      _nextYearIdentity = savedReview['nextYearIdentity'] ?? '';
+    }
+
     setState(() => _isLoading = false);
   }
 
@@ -126,10 +134,18 @@ class _YearlyReviewScreenState extends State<YearlyReviewScreen> {
     setState(() => _isSaving = true);
 
     try {
-      // 保存年度身份
-      await _storage.saveAnnualIdentity(_nextYearIdentity);
+      final reviewYear = widget.reviewYear ?? DateTime.now().year;
 
-      // 保存到storage（如果有专门的年度总结字段可以保存）
+      // 保存年度复盘完整数据
+      await _storage.saveYearlyReview(
+        reviewYear,
+        gratitude: _gratitudeText,
+        summary: _yearSummary,
+        nextYearIdentity: _nextYearIdentity,
+      );
+
+      // 保存年度身份（向后兼容）
+      await _storage.saveAnnualIdentity(_nextYearIdentity);
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

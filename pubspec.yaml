@@ -19,6 +19,7 @@ dependencies:
   get: ^4.6.6
   share_plus: ^7.0.0
   fcllama: ^0.0.2              # llama.cpp Flutter绑定（用Platform Channel）
+  path: ^1.9.1                 # 路径拼接工具
   path_provider: ^2.1.2        # 本地文件路径管理
   file_picker: ^8.1.2          # 文件选择器，用于导入模型
 
@@ -34,3 +35,7 @@ flutter:
     - assets/images/badge/
     - assets/models/
     - assets/pets/
+  fonts:
+    - family: NotoEmoji
+      fonts:
+        - asset: assets/fonts/NotoEmoji.woff2

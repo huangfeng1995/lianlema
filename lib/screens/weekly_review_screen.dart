@@ -84,6 +84,13 @@ class _WeeklyReviewScreenState extends State<WeeklyReviewScreen> {
 
     leverCount = levers.length;
 
+    // 加载已保存的周复盘数据（如果有）
+    final savedReview = _storage.getWeeklyReviewByWeek(year, week);
+    if (savedReview != null) {
+      _gratitudeText = savedReview['gratitude'] ?? '';
+      _nextWeekPlan = savedReview['nextWeekPlan'] ?? '';
+    }
+
     setState(() {
       _checkInDays = checkInCount;
       _totalLevers = leverCount;
@@ -134,8 +141,17 @@ class _WeeklyReviewScreenState extends State<WeeklyReviewScreen> {
     setState(() => _isSaving = true);
 
     try {
-      // 保存周复盘数据（如果storage支持）
-      
+      final now = DateTime.now();
+      final year = widget.reviewYear ?? now.year;
+      final week = widget.reviewWeek ?? _getWeekOfYear(now);
+
+      await _storage.saveWeeklyReview(
+        year,
+        week,
+        gratitude: _gratitudeText,
+        nextWeekPlan: _nextWeekPlan,
+      );
+
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(

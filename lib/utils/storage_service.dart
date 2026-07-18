@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/models.dart';
 import '../models/pet_models.dart';
+import '../models/behavior_models.dart';
 import 'date_utils.dart' as app_date;
 
 class StorageService {
@@ -121,6 +122,14 @@ class StorageService {
   static const String _keyLastCheckInDate = 'last_check_in_date'; // 上次打卡日期
   static const String _keyPushShowCountToday = 'push_show_count_today'; // 今天显示推送的次数
   static const String _keyLastPushShowTime = 'last_push_show_time'; // 上次显示推送的时间
+  static const String _keyModelStatusPrefix = 'model_status_';
+  static const String _keyModelPathPrefix = 'model_path_';
+  static const String _keyCurrentModelType = 'current_model_type';
+  static const String _keyDailyMomentPrefix = 'daily_moment_';
+  static const String _keyWeeklyReviewPrefix = 'weekly_review_';
+  static const String _keyYearlyReviewPrefix = 'yearly_review_';
+  static const String _keyBehaviorReports = 'behavior_reports'; // 行为分析报告列表
+  static const String _keyLastAnalyticsWeek = 'last_analytics_week'; // 上次分析的周
 
   // ====== 宠物名字 ======
   static const String defaultPetName = '炭炭';
@@ -279,6 +288,42 @@ class StorageService {
 
   String getPetType() {
     return _prefs.getString(_keyPetType) ?? 'fox';
+  }
+
+  // ====== 本地模型状态 ======
+  int? getModelStatus(int modelTypeIndex) {
+    return _prefs.getInt('$_keyModelStatusPrefix$modelTypeIndex');
+  }
+
+  Future<void> setModelStatus(int modelTypeIndex, int statusIndex) async {
+    await _prefs.setInt('$_keyModelStatusPrefix$modelTypeIndex', statusIndex);
+  }
+
+  Future<void> deleteModelStatus(int modelTypeIndex) async {
+    await _prefs.remove('$_keyModelStatusPrefix$modelTypeIndex');
+  }
+
+  String? getModelLocalPath(int modelTypeIndex) {
+    return _prefs.getString('$_keyModelPathPrefix$modelTypeIndex');
+  }
+
+  Future<void> setModelLocalPath(int modelTypeIndex, String path) async {
+    await _prefs.setString('$_keyModelPathPrefix$modelTypeIndex', path);
+  }
+
+  int? getCurrentModelType() {
+    return _prefs.getInt(_keyCurrentModelType);
+  }
+
+  Future<void> setCurrentModelType(int typeIndex) async {
+    await _prefs.setInt(_keyCurrentModelType, typeIndex);
+  }
+
+  /// 清除宠物相关数据（用于重置）
+  Future<void> clearPetData() async {
+    await _prefs.remove(_keyPetAdoptDate);
+    await _prefs.remove(_keyPetType);
+    await _prefs.remove(_keyPetName);
   }
 
   // ====== 外观等级 ======
@@ -491,6 +536,12 @@ class StorageService {
     await savePetMemories(memories);
   }
 
+  Future<void> removePetMemory(String memoryId) async {
+    final memories = getPetMemories();
+    memories.removeWhere((m) => m.id == memoryId);
+    await savePetMemories(memories);
+  }
+
   // ====== 宠物人格 ======
   Future<void> savePetSoul(PetSoul soul) async {
     await _prefs.setString(_keyPetSoul, jsonEncode(soul.toJson()));
@@ -505,6 +556,72 @@ class StorageService {
       debugPrint('[StorageService] getPetSoul decode error: $e');
       return PetSoul.defaultSoul();
     }
+  }
+
+  /// 根据宠物类型获取性格描述（与 pet_service 保持一致）
+  String _getPetPersonalityFromType(String type) {
+    const personalities = {
+      'fox': '是一只活泼热情的小火苗精灵',
+      'wolf': '是一只充满激情的小狼崽',
+      'rabbit': '是一只温柔可爱的小兔子',
+      'deer': '是一只治愈陪伴的小鹿',
+      'hedgehog': '是一只耐心成长的小刺猬',
+      'bird': '是一只温暖绽放的小鸟',
+      'squirrel': '是一只行动力超强的小松鼠',
+      'raccoon': '是一只专注效率的小浣熊',
+      'bear': '是一只稳定坚持的小熊',
+      'penguin': '是一只踏实可靠的小企鹅',
+      'owl': '是一只自由智慧的小猫头鹰',
+      'koala': '是一只慵懒治愈的小考拉',
+      'panda': '是一只冷静理智的小熊猫',
+      'butterfly': '是一只梦想激励的小蝴蝶',
+      'blackcat': '是一只神秘优雅的小黑猫',
+    };
+    return personalities[type] ?? '是一只活泼热情的小火苗精灵';
+  }
+
+  /// 根据性格类型获取说话风格
+  String _getPetSpeakingStyleFromPersonality(String personality) {
+    const styles = {
+      'warm': '像朋友一样简短、有温度。偶尔轻松活泼，但不过度。',
+      'driven': '充满激情，像啦啦队长一样给你打气，行动力强。',
+      'gentle': '温柔细腻，说话轻声细语，像知心朋友。',
+      'healing': '治愈温暖，像午后阳光一样舒服，让人安心。',
+      'patient': '慢节奏，有耐心，不催你，陪你一点点进步。',
+      'cheerful': '活泼开朗，叽叽喳喳，充满阳光和正能量。',
+      'active': '干脆利落，行动派，直接给你推动。',
+      'focused': '简洁高效，不说废话，专注目标。',
+      'steady': '稳重踏实，语气平和，给人安全感。',
+      'reliable': '踏实可靠，话不多但每句都实在。',
+      'wise': '睿智沉稳，偶尔来点小哲理，但不说教。',
+      'lazy': '慢悠悠，懒洋洋，软乎乎的语气。',
+      'calm': '冷静理智，客观分析，情绪稳定。',
+      'dreamy': '梦幻浪漫，语气轻盈，爱用比喻。',
+      'mysterious': '神秘优雅，话不多但引人深思。',
+    };
+    return styles[personality] ?? '像朋友一样简短、有温度。';
+  }
+
+  /// 根据性格类型获取默认语气
+  String _getPetDefaultToneFromPersonality(String personality) {
+    const tones = {
+      'warm': 'casual',
+      'driven': 'playful',
+      'gentle': 'casual',
+      'healing': 'casual',
+      'patient': 'casual',
+      'cheerful': 'playful',
+      'active': 'casual',
+      'focused': 'professional',
+      'steady': 'casual',
+      'reliable': 'professional',
+      'wise': 'professional',
+      'lazy': 'casual',
+      'calm': 'professional',
+      'dreamy': 'casual',
+      'mysterious': 'professional',
+    };
+    return tones[personality] ?? 'casual';
   }
 
   // ===== 推送权重 ======
@@ -935,6 +1052,26 @@ class StorageService {
       debugPrint('[StorageService] getDailyActions decode error: $e');
     }
     return [];
+  }
+
+  // ====== 今日一刻（每日记录） ======
+  /// 保存某一天的「今日一刻」记录
+  Future<void> saveDailyMoment(DateTime date, String content) async {
+    final dateStr = _formatDateKey(date);
+    final key = '$_keyDailyMomentPrefix$dateStr';
+    await _prefs.setString(key, content);
+  }
+
+  /// 获取某一天的「今日一刻」记录
+  String? getDailyMoment(DateTime date) {
+    final dateStr = _formatDateKey(date);
+    final key = '$_keyDailyMomentPrefix$dateStr';
+    final content = _prefs.getString(key);
+    return content?.isEmpty == true ? null : content;
+  }
+
+  String _formatDateKey(DateTime date) {
+    return '${date.year}_${date.month.toString().padLeft(2, '0')}_${date.day.toString().padLeft(2, '0')}';
   }
 
   // ====== 约束条件 ======
@@ -1646,13 +1783,16 @@ Future<void> saveOnboardingData({
       // 生成大五人格并保存
       final personality = PetPersonality.random();
       await savePetPersonality(personality);
-      final soul = getPetSoul();
+      // 根据宠物类型设置正确的 PetSoul
+      final personalityDesc = _getPetPersonalityFromType(assignedPet.type);
+      final speakingStyle = _getPetSpeakingStyleFromPersonality(assignedPet.personality);
+      final defaultTone = _getPetDefaultToneFromPersonality(assignedPet.personality);
       await savePetSoul(PetSoul(
-        name: soul.name,
-        personality: soul.personality,
-        speakingStyle: soul.speakingStyle,
-        tone: soul.tone,
-        useEmoji: soul.useEmoji,
+        name: assignedPet.name,
+        personality: personalityDesc,
+        speakingStyle: speakingStyle,
+        tone: defaultTone,
+        useEmoji: true,
         defaultGreeting: assignedPet.greeting,
         type: assignedPet.type,
         petEmoji: assignedPet.emoji,
@@ -1907,6 +2047,160 @@ Future<void> saveOnboardingData({
     await _prefs.setInt(_keyPushShowCountToday, countToday + 1);
   }
 
+  // ====== 周复盘 ======
+  /// 保存周复盘数据
+  Future<void> saveWeeklyReview(int year, int week, {
+    required String gratitude,
+    required String nextWeekPlan,
+  }) async {
+    final key = '$_keyWeeklyReviewPrefix${year}_$week';
+    final data = jsonEncode({
+      'gratitude': gratitude,
+      'nextWeekPlan': nextWeekPlan,
+      'savedAt': DateTime.now().toIso8601String(),
+    });
+    await _prefs.setString(key, data);
+  }
+
+  /// 获取指定周的复盘数据
+  Map<String, dynamic>? getWeeklyReviewByWeek(int year, int week) {
+    final key = '$_keyWeeklyReviewPrefix${year}_$week';
+    final str = _prefs.getString(key);
+    if (str == null) return null;
+    try {
+      return jsonDecode(str) as Map<String, dynamic>;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  /// 检查某周是否已复盘
+  bool hasWeeklyReview(int year, int week) {
+    final key = '$_keyWeeklyReviewPrefix${year}_$week';
+    return _prefs.containsKey(key);
+  }
+
+  // ====== 年复盘 ======
+  /// 保存年复盘数据
+  Future<void> saveYearlyReview(int year, {
+    required String gratitude,
+    required String summary,
+    required String nextYearIdentity,
+  }) async {
+    final key = '$_keyYearlyReviewPrefix$year';
+    final data = jsonEncode({
+      'gratitude': gratitude,
+      'summary': summary,
+      'nextYearIdentity': nextYearIdentity,
+      'savedAt': DateTime.now().toIso8601String(),
+    });
+    await _prefs.setString(key, data);
+  }
+
+  /// 获取年复盘数据
+  Map<String, dynamic>? getYearlyReview(int year) {
+    final key = '$_keyYearlyReviewPrefix$year';
+    final str = _prefs.getString(key);
+    if (str == null) return null;
+    try {
+      return jsonDecode(str) as Map<String, dynamic>;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  /// 检查某年是否已复盘
+  bool hasYearlyReview(int year) {
+    final key = '$_keyYearlyReviewPrefix$year';
+    return _prefs.containsKey(key);
+  }
+
+  // ====== 行为分析报告 ======
+  /// 获取当前周的 key（YYYY-WW 格式）
+  String getCurrentWeekKey() {
+    return BehaviorReport.currentWeekKey();
+  }
+
+  /// 获取上次分析的周
+  String? getLastAnalyticsWeek() {
+    return _prefs.getString(_keyLastAnalyticsWeek);
+  }
+
+  /// 判断是否应该生成行为报告
+  bool shouldGenerateBehaviorReport() {
+    final lastWeek = getLastAnalyticsWeek();
+    if (lastWeek == null) return true;
+    final currentWeek = getCurrentWeekKey();
+    return lastWeek != currentWeek;
+  }
+
+  /// 获取所有行为分析报告
+  List<BehaviorReport> getBehaviorReports() {
+    final str = _prefs.getString(_keyBehaviorReports);
+    if (str == null) return [];
+    try {
+      final dynamic decoded = jsonDecode(str);
+      if (decoded is List) {
+        return decoded.map((e) {
+          if (e is Map) {
+            return BehaviorReport.fromJson(e as Map<String, dynamic>);
+          }
+          return null;
+        }).whereType<BehaviorReport>().toList();
+      }
+    } catch (e) {
+      debugPrint('[StorageService] getBehaviorReports decode error: $e');
+    }
+    return [];
+  }
+
+  /// 保存行为报告列表
+  Future<void> _saveBehaviorReports(List<BehaviorReport> reports) async {
+    final list = reports.map((r) => r.toJson()).toList();
+    await _prefs.setString(_keyBehaviorReports, jsonEncode(list));
+  }
+
+  /// 保存行为分析报告（同一周会替换）
+  Future<void> saveBehaviorReport(BehaviorReport report) async {
+    final reports = getBehaviorReports();
+    final existingIndex = reports.indexWhere((r) => r.weekKey == report.weekKey);
+    if (existingIndex >= 0) {
+      reports[existingIndex] = report;
+    } else {
+      reports.add(report);
+    }
+    reports.sort((a, b) => b.weekKey.compareTo(a.weekKey));
+    const maxReports = 12;
+    if (reports.length > maxReports) {
+      reports.removeRange(maxReports, reports.length);
+    }
+    await _saveBehaviorReports(reports);
+    await _prefs.setString(_keyLastAnalyticsWeek, report.weekKey);
+  }
+
+  /// 获取指定周的行为报告
+  BehaviorReport? getBehaviorReportForWeek(String weekKey) {
+    final reports = getBehaviorReports();
+    for (final r in reports) {
+      if (r.weekKey == weekKey) return r;
+    }
+    return null;
+  }
+
+  /// 获取本周的行为报告
+  BehaviorReport? getThisWeekReport() {
+    final currentWeek = getCurrentWeekKey();
+    return getBehaviorReportForWeek(currentWeek);
+  }
+
+  /// 获取上周的行为报告（相对于最新报告的上一周）
+  BehaviorReport? getLastWeekReport() {
+    final reports = getBehaviorReports();
+    if (reports.length < 2) return null;
+    reports.sort((a, b) => b.weekKey.compareTo(a.weekKey));
+    return reports[1];
+  }
+
   // ====== 重置应用 ======
   Future<void> resetAll() async {
     await _prefs.clear();
@@ -1945,6 +2239,133 @@ Future<void> saveOnboardingData({
         ),
       },
       'encouragementRecords': getEncouragementRecords().map((r) => r.toJson()).toList(),
+      'behaviorReports': getBehaviorReports().map((r) => r.toJson()).toList(),
+      'lastAnalyticsWeek': getLastAnalyticsWeek(),
     };
+  }
+
+  /// 从 JSON 导入所有用户数据
+  /// 返回是否成功
+  Future<bool> importAllData(Map<String, dynamic> data) async {
+    try {
+      // 基础数据
+      if (data['userStats'] != null) {
+        final stats = UserStats.fromJson(data['userStats']);
+        await saveUserStats(stats);
+      }
+      if (data['checkIns'] != null) {
+        final checkIns = (data['checkIns'] as List)
+            .map((e) => CheckIn.fromJson(e as Map<String, dynamic>))
+            .toList();
+        await saveCheckIns(checkIns);
+      }
+      if (data['badges'] != null) {
+        final badges = (data['badges'] as List)
+            .map((e) => AppBadge.fromJson(e as Map<String, dynamic>))
+            .toList();
+        await saveBadges(badges);
+      }
+
+      // 六组件
+      if (data['antiVision'] != null) {
+        await saveAntiVision(data['antiVision']);
+      }
+      if (data['vision'] != null) {
+        await saveVision(data['vision']);
+      }
+      if (data['yearGoal'] != null) {
+        await saveYearGoal(data['yearGoal']);
+      }
+      if (data['constraints'] != null) {
+        await saveConstraints(data['constraints']);
+      }
+      if (data['monthlyBoss'] != null) {
+        final boss = MonthlyBoss.fromJson(data['monthlyBoss']);
+        await saveMonthlyBoss(boss);
+      }
+      if (data['dailyLevers'] != null) {
+        final levers = (data['dailyLevers'] as List).map((e) {
+          if (e is String) {
+            return {'obstacle': '', 'plan': e};
+          }
+          if (e is Map) {
+            return Map<String, String>.from(e.map((k, v) => MapEntry(k.toString(), v.toString())));
+          }
+          return <String, String>{'obstacle': '', 'plan': ''};
+        }).toList();
+        await saveDailyLevers(levers);
+      }
+
+      // 宠物数据
+      if (data['pet'] != null) {
+        final pet = data['pet'] as Map<String, dynamic>;
+        if (pet['name'] != null) await savePetName(pet['name']);
+        if (pet['type'] != null) await savePetType(pet['type']);
+        if (pet['adoptDate'] != null) {
+          final date = DateTime.tryParse(pet['adoptDate']);
+          if (date != null) await savePetAdoptDate(date);
+        }
+        if (pet['appearanceLevel'] != null) {
+          await savePetAppearanceLevel(pet['appearanceLevel']);
+        }
+        if (pet['moodValue'] != null) {
+          await savePetMoodValue(pet['moodValue']);
+        }
+        if (pet['coins'] != null) {
+          await savePetCoins(pet['coins']);
+        }
+        if (pet['equippedCostume'] != null) {
+          await saveEquippedCostume(pet['equippedCostume']);
+        }
+        if (pet['equippedDecorations'] != null) {
+          final decos = List<String>.from(pet['equippedDecorations']);
+          await saveEquippedDecorations(decos);
+        }
+        if (pet['ownedItems'] != null) {
+          final items = (pet['ownedItems'] as List)
+              .map((e) => PetOwnedItem.fromJson(e))
+              .toList();
+          for (final item in items) {
+            await addPetOwnedItem(item);
+          }
+        }
+        if (pet['personality'] != null) {
+          final personality = PetPersonality.fromJson(pet['personality']);
+          await savePetPersonality(personality);
+        }
+        if (pet['memories'] != null) {
+          final memories = (pet['memories'] as List)
+              .map((e) => PetMemory.fromJson(e))
+              .toList();
+          for (final m in memories) {
+            await addPetMemory(m);
+          }
+        }
+      }
+
+      // 激励记录
+      if (data['encouragementRecords'] != null) {
+        final records = (data['encouragementRecords'] as List)
+            .map((e) => EncouragementRecord.fromJson(e as Map<String, dynamic>))
+            .toList();
+        await saveEncouragementRecords(records);
+      }
+
+      // 行为分析报告
+      if (data['behaviorReports'] != null) {
+        final reports = (data['behaviorReports'] as List)
+            .map((e) => BehaviorReport.fromJson(e as Map<String, dynamic>))
+            .toList();
+        await _saveBehaviorReports(reports);
+      }
+      if (data['lastAnalyticsWeek'] != null) {
+        await _prefs.setString(_keyLastAnalyticsWeek, data['lastAnalyticsWeek'] as String);
+      }
+
+      return true;
+    } catch (e) {
+      debugPrint('[StorageService] importAllData error: $e');
+      return false;
+    }
   }
 }

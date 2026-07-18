@@ -6,6 +6,7 @@ class DailyReport {
   final int xpEarned;
   final int streak;
   final List<String> completedContents;
+  final String? dailyMoment;
 
   DailyReport({
     required this.date,
@@ -14,6 +15,7 @@ class DailyReport {
     required this.xpEarned,
     required this.streak,
     required this.completedContents,
+    this.dailyMoment,
   });
 }
 

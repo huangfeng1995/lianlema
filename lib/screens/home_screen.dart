@@ -10,6 +10,7 @@ import '../utils/xp_service.dart';
 import '../utils/date_utils.dart' as app_date;
 import '../utils/badge_icon.dart';
 import '../services/pet_push_service.dart';
+import '../services/widget_service.dart';
 import '../widgets/confetti_celebration.dart';
 import '../widgets/level_up_celebration.dart';
 import '../widgets/boss_hp_bar.dart';
@@ -194,6 +195,9 @@ class _HomeScreenState extends State<HomeScreen> {
         );
       });
     }
+
+    // 更新 iOS Widget
+    WidgetService.updateWidget();
   }
 
   void _showMonthlyReview({int? forYear, int? forMonth}) async {
@@ -441,6 +445,9 @@ class _HomeScreenState extends State<HomeScreen> {
       newBadges: newUnlockedBadges,
       petReaction: reaction,
     );
+
+    // 更新 iOS Widget
+    WidgetService.updateWidget();
   }
 
   void _showVictoryDialog(MonthlyBoss boss, {VoidCallback? onDismiss}) {

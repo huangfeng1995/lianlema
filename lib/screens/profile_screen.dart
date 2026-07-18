@@ -12,6 +12,7 @@ import '../utils/date_utils.dart' as app_date;
 import '../utils/badge_icon.dart';
 import '../utils/pet_service.dart';
 import '../services/share_service.dart';
+import '../services/widget_service.dart';
 import 'settings_screen.dart';
 import 'report_center_screen.dart';
 import 'weekly_review_screen.dart';
@@ -108,6 +109,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
             icon: const Icon(Icons.download_outlined),
             onPressed: _exportData,
             tooltip: '导出数据',
+          ),
+          IconButton(
+            icon: const Icon(Icons.upload_outlined),
+            onPressed: _importData,
+            tooltip: '导入数据',
           ),
           IconButton(
             icon: const Icon(Icons.analytics_outlined),
@@ -918,6 +924,120 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ],
       ),
     );
+  }
+
+  /// 从剪贴板导入数据
+  Future<void> _importData() async {
+    final data = await Clipboard.getData('text/plain');
+    if (data == null || data.text == null || data.text!.isEmpty) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('剪贴板为空，请先复制数据'),
+            backgroundColor: Colors.orange,
+          ),
+        );
+      }
+      return;
+    }
+
+    try {
+      final jsonData = jsonDecode(data.text!);
+      if (jsonData is Map<String, dynamic>) {
+        final confirmed = await _showImportConfirmDialog();
+        if (!confirmed) return;
+
+        final success = await _storage.importAllData(jsonData);
+
+        if (success && mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Row(
+                children: [
+                  Icon(Icons.check_circle, color: Colors.white),
+                  SizedBox(width: 8),
+                  Text('数据导入成功！'),
+                ],
+              ),
+              backgroundColor: AppColors.success,
+              behavior: SnackBarBehavior.floating,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(10))),
+            ),
+          );
+          _loadData();
+          // 更新 iOS Widget
+          WidgetService.updateWidget();
+        } else if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('数据导入失败，请检查数据格式'),
+              backgroundColor: Colors.red,
+            ),
+          );
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('数据格式错误: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    }
+  }
+
+  Future<bool> _showImportConfirmDialog() async {
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppColors.cardBackground,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: const Row(
+          children: [
+            Icon(Icons.warning, color: Colors.orange),
+            SizedBox(width: 8),
+            Text('导入数据'),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              '导入将覆盖当前所有数据，确定要继续吗？',
+              style: TextStyle(color: AppColors.textPrimary),
+            ),
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.orange.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: const Text(
+                '此操作不可撤销，建议先导出当前数据备份',
+                style: TextStyle(fontSize: 12, color: Colors.orange),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('取消'),
+          ),
+          ElevatedButton.icon(
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.orange),
+            onPressed: () => Navigator.pop(ctx, true),
+            icon: const Icon(Icons.upload, size: 18),
+            label: const Text('确认导入'),
+          ),
+        ],
+      ),
+    );
+    return result ?? false;
   }
 
   /// 分享给朋友（复制到剪贴板）

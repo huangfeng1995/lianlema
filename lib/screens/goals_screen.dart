@@ -583,86 +583,90 @@ class _GoalsScreenState extends State<GoalsScreen> {
               padding: const EdgeInsets.only(bottom: 8),
               child: GestureDetector(
                 onTap: hasContent ? () => _showFocusReminderSheet(index) : null,
-                child: Row(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Container(
-                      width: 24,
-                      height: 24,
-                      decoration: BoxDecoration(
-                        color: hasContent
-                            ? AppColors.primary.withOpacity( 0.1)
-                            : AppColors.textLight.withOpacity( 0.1),
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Center(
-                        child: Text(
-                          '${index + 1}',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: hasContent ? AppColors.primary : AppColors.textLight,
+                    Row(
+                      children: [
+                        Container(
+                          width: 24,
+                          height: 24,
+                          decoration: BoxDecoration(
+                            color: hasContent
+                                ? AppColors.primary.withOpacity( 0.1)
+                                : AppColors.textLight.withOpacity( 0.1),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Center(
+                            child: Text(
+                              '${index + 1}',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: hasContent ? AppColors.primary : AppColors.textLight,
+                              ),
+                            ),
                           ),
                         ),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: _isEditing
-                          ? TextField(
-                              decoration: const InputDecoration(
-                                hintText: '添加杠杆...',
-                                border: InputBorder.none,
-                                isDense: true,
-                                contentPadding: EdgeInsets.zero,
-                              ),
-                              controller: TextEditingController(text: _dailyLevers[index]['plan'] ?? ''),
-                              onChanged: (v) => _dailyLevers[index]['plan'] = v,
-                            )
-                          : Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  hasContent ? _dailyLevers[index]['plan']! : '未设置',
-                                  style: TextStyle(
-                                    fontSize: 14,
-                                    color: hasContent ? AppColors.textPrimary : AppColors.textLight,
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: _isEditing
+                              ? TextField(
+                                  decoration: const InputDecoration(
+                                    hintText: '添加杠杆...',
+                                    border: InputBorder.none,
+                                    isDense: true,
+                                    contentPadding: EdgeInsets.zero,
                                   ),
-                                ),
-                                if (hasReminder && reminder != null) ...[
-                                  const SizedBox(height: 2),
-                                  Row(
-                                    children: [
-                                      const Icon(Icons.notifications_active, size: 12, color: AppColors.primary),
-                                      const SizedBox(width: 4),
-                                      Text(
-                                        '${(reminder['hour'] as int).toString().padLeft(2, '0')}:${(reminder['minute'] as int).toString().padLeft(2, '0')} · ${reminder['duration']}分钟',
-                                        style: const TextStyle(
-                                          fontSize: 11,
-                                          color: AppColors.primary,
-                                        ),
+                                  controller: TextEditingController(text: _dailyLevers[index]['plan'] ?? ''),
+                                  onChanged: (v) => _dailyLevers[index]['plan'] = v,
+                                )
+                              : Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      hasContent ? _dailyLevers[index]['plan']! : '未设置',
+                                      style: TextStyle(
+                                        fontSize: 14,
+                                        color: hasContent ? AppColors.textPrimary : AppColors.textLight,
+                                      ),
+                                    ),
+                                    if (hasReminder && reminder != null) ...[
+                                      const SizedBox(height: 2),
+                                      Row(
+                                        children: [
+                                          const Icon(Icons.notifications_active, size: 12, color: AppColors.primary),
+                                          const SizedBox(width: 4),
+                                          Text(
+                                            '${(reminder['hour'] as int).toString().padLeft(2, '0')}:${(reminder['minute'] as int).toString().padLeft(2, '0')} · ${reminder['duration']}分钟',
+                                            style: const TextStyle(
+                                              fontSize: 11,
+                                              color: AppColors.primary,
+                                            ),
+                                          ),
+                                        ],
                                       ),
                                     ],
-                                  ),
-                                ],
-                              ],
-                            ),
-                    ),
-                    if (hasContent && !_isEditing) ...[
-                      const SizedBox(width: 8),
-                      GestureDetector(
-                        onTap: () => _showObstacleDialog(index),
-                        child: Icon(
-                          (_dailyLevers[index]['obstacle'] ?? '').isNotEmpty
-                              ? Icons.psychology
-                              : Icons.psychology_outlined,
-                          size: 20,
-                          color: (_dailyLevers[index]['obstacle'] ?? '').isNotEmpty
-                              ? AppColors.primary
-                              : AppColors.textLight,
+                                  ],
+                                ),
                         ),
-                      ),
-                    ],
-                    // 显示障碍内容（如果有）
+                        if (hasContent && !_isEditing) ...[
+                          const SizedBox(width: 8),
+                          GestureDetector(
+                            onTap: () => _showObstacleDialog(index),
+                            child: Icon(
+                              (_dailyLevers[index]['obstacle'] ?? '').isNotEmpty
+                                  ? Icons.psychology
+                                  : Icons.psychology_outlined,
+                              size: 20,
+                              color: (_dailyLevers[index]['obstacle'] ?? '').isNotEmpty
+                                  ? AppColors.primary
+                                  : AppColors.textLight,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
                     if ((_dailyLevers[index]['obstacle'] ?? '').isNotEmpty && !_isEditing) ...[
                       const SizedBox(height: 4),
                       Padding(
@@ -681,7 +685,11 @@ class _GoalsScreenState extends State<GoalsScreen> {
                         ),
                       ),
                     ],
-          // AI 智能拆解按钮
+                  ],
+                ),
+              ),
+            );
+          }),
           if (!_isEditing && _monthlyBoss != null && _monthlyBoss!.content.isNotEmpty) ...[
             const SizedBox(height: 12),
             GestureDetector(

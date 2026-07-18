@@ -3,7 +3,7 @@ import '../theme/app_theme.dart';
 
 /// 底部导航组件
 /// 3个Tab：首页（打卡图标）、宠物（火焰图标）、我的（用户图标）
-class BottomNavBar extends StatelessWidget {
+class BottomNavBar extends StatefulWidget {
   final int currentIndex;
   final ValueChanged<int> onTap;
 
@@ -12,6 +12,48 @@ class BottomNavBar extends StatelessWidget {
     required this.currentIndex,
     required this.onTap,
   });
+
+  @override
+  State<BottomNavBar> createState() => _BottomNavBarState();
+}
+
+class _BottomNavBarState extends State<BottomNavBar>
+    with SingleTickerProviderStateMixin {
+  late AnimationController _bounceController;
+  int _tappedIndex = -1;
+
+  @override
+  void initState() {
+    super.initState();
+    _bounceController = AnimationController(
+      duration: const Duration(milliseconds: 300),
+      vsync: this,
+    );
+  }
+
+  @override
+  void dispose() {
+    _bounceController.dispose();
+    super.dispose();
+  }
+
+  void _handleTap(int index) {
+    setState(() => _tappedIndex = index);
+    _bounceController.forward(from: 0).then((_) {
+      if (mounted) setState(() => _tappedIndex = -1);
+    });
+    widget.onTap(index);
+  }
+
+  double _getScale(int index) {
+    if (_tappedIndex != index) return 1.0;
+    final value = _bounceController.value;
+    if (value < 0.5) {
+      return 1.0 - 0.15 * (value / 0.5);
+    } else {
+      return 0.85 + 0.15 * ((value - 0.5) / 0.5);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -63,41 +105,50 @@ class BottomNavBar extends StatelessWidget {
     required String label,
     required int index,
   }) {
-    final isActive = currentIndex == index;
+    final isActive = widget.currentIndex == index;
     final color = isActive ? AppColors.primary : AppColors.textSecondary;
 
     return GestureDetector(
-      onTap: () => onTap(index),
+      onTap: () => _handleTap(index),
       behavior: HitTestBehavior.opaque,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const SizedBox(height: 4),
-          Icon(
-            isActive ? activeIcon : icon,
-            size: 26,
-            color: color,
-          ),
-          const SizedBox(height: 4),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 11,
+      child: AnimatedBuilder(
+        animation: _bounceController,
+        builder: (context, child) {
+          return Transform.scale(
+            scale: _getScale(index),
+            child: child,
+          );
+        },
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(height: 4),
+            Icon(
+              isActive ? activeIcon : icon,
+              size: 26,
               color: color,
-              fontWeight: isActive ? FontWeight.w600 : FontWeight.normal,
             ),
-          ),
-          const SizedBox(height: 4),
-          AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
-            width: isActive ? 20 : 0,
-            height: 3,
-            decoration: BoxDecoration(
-              color: AppColors.primary,
-              borderRadius: BorderRadius.circular(2),
+            const SizedBox(height: 4),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 11,
+                color: color,
+                fontWeight: isActive ? FontWeight.w600 : FontWeight.normal,
+              ),
             ),
-          ),
-        ],
+            const SizedBox(height: 4),
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              width: isActive ? 20 : 0,
+              height: 3,
+              decoration: BoxDecoration(
+                color: AppColors.primary,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

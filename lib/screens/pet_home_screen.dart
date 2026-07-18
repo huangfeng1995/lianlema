@@ -6,6 +6,7 @@ import '../theme/app_theme.dart';
 import '../utils/storage_service.dart';
 import '../utils/icon_utils.dart';
 import 'pet_evolution_screen.dart';
+import 'pet_memory_screen.dart';
 
 /// 宠物主页 — 淘宝AI助手卡片风格
 /// 顶部标题 + 宠物大卡片（站立平台光效） + 底部横向滑动互动按钮
@@ -114,7 +115,6 @@ class _PetHomeScreenState extends State<PetHomeScreen> {
       _streakDays = _storage.getUserStats().streak;
       _memoryHighlights = _storage.getPetMemoryHighlights();
       _unallocatedPoints = _storage.getPetUnallocatedPoints();
-      print('🔍 _loadData() 调试: _unallocatedPoints = $_unallocatedPoints');
       _initialized = true;
     });
 
@@ -198,8 +198,6 @@ class _PetHomeScreenState extends State<PetHomeScreen> {
     // 颜色变体服装的渐变色
     final costumeGradient = _getCostumeGradient(costume?.id);
 
-    // 判断是否配件类服装
-    final isAccessoryCostume = ['costume_hat', 'costume_glasses', 'costume_scarf', 'costume_cape'].contains(costume?.id);
     // 判断是否特效服装
     final isEffectCostume = ['costume_fire', 'costume_star'].contains(costume?.id);
 
@@ -227,15 +225,15 @@ class _PetHomeScreenState extends State<PetHomeScreen> {
               child: Stack(
                 alignment: Alignment.center,
                 children: [
-                  // 背景装饰（挂毯、窗户等大装饰）- 直接用emoji
+                  // 背景装饰（挂毯、窗户等大装饰）- 移到更外围，不影响主区域
                   if (equippedDecos.any((d) => d.id == 'deco_tapestry'))
                     Positioned(
                       top: 0,
                       left: 0,
                       right: 0,
                       child: Opacity(
-                        opacity: 0.3,
-                        child: Text('🧶', style: TextStyle(fontSize: 50)),
+                        opacity: 0.15,
+                        child: Icon(CupertinoIcons.sparkles, size: 80, color: AppColors.primary),
                       ),
                     ),
                   if (equippedDecos.any((d) => d.id == 'deco_window'))
@@ -243,8 +241,8 @@ class _PetHomeScreenState extends State<PetHomeScreen> {
                       top: 5,
                       left: 15,
                       child: Opacity(
-                        opacity: 0.3,
-                        child: Text('🪟', style: TextStyle(fontSize: 45)),
+                        opacity: 0.15,
+                        child: Icon(CupertinoIcons.square_grid_2x2, size: 60, color: AppColors.primary),
                       ),
                     ),
                   if (equippedDecos.any((d) => d.id == 'deco_frame'))
@@ -252,8 +250,8 @@ class _PetHomeScreenState extends State<PetHomeScreen> {
                       left: 5,
                       top: 20,
                       child: Opacity(
-                        opacity: 0.35,
-                        child: Text('🖼️', style: TextStyle(fontSize: 30)),
+                        opacity: 0.15,
+                        child: Icon(CupertinoIcons.photo, size: 40, color: AppColors.primary),
                       ),
                     ),
 
@@ -352,36 +350,66 @@ class _PetHomeScreenState extends State<PetHomeScreen> {
                     child: Stack(
                       alignment: Alignment.center,
                       children: [
-                        // 宠物用emoji直接显示（60px大字体）- 使用NotoColor字体
+                        // 宠物图片
                         Container(
                           child: Center(
                             child: _buildPetAvatar(),
                           ),
                         ),
-                        // 配件服装叠加emoji在宠物周围
+                        // 配件服装直接叠加在宠物图片上
+                        if (costume?.id == 'costume_fire')
+                          Positioned.fill(
+                            child: Container(
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                gradient: RadialGradient(
+                                  colors: [
+                                    Colors.orange.withValues(alpha: 0.3),
+                                    Colors.red.withValues(alpha: 0.1),
+                                    Colors.transparent,
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
                         if (costume?.id == 'costume_hat')
-                          const Positioned(
-                            top: -5,
-                            child: Text('🎩', style: TextStyle(fontSize: 24)),
+                          Positioned(
+                            top: 2,
+                            child: Icon(CupertinoIcons.star_fill, size: 20, color: Colors.orange),
                           ),
                         if (costume?.id == 'costume_glasses')
-                          const Positioned(
-                            top: 32,
-                            child: Text('🕶️', style: TextStyle(fontSize: 22)),
+                          Positioned(
+                            top: 30,
+                            child: Icon(CupertinoIcons.eyeglasses, size: 35, color: Colors.black54),
                           ),
                         if (costume?.id == 'costume_scarf')
-                          const Positioned(
-                            bottom: 0,
-                            child: Text('🧣', style: TextStyle(fontSize: 20)),
+                          Positioned(
+                            bottom: 8,
+                            child: Container(
+                              width: 50,
+                              height: 8,
+                              decoration: BoxDecoration(
+                                color: Colors.red.shade300,
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                            ),
                           ),
                         if (costume?.id == 'costume_cape')
                           Positioned(
-                            bottom: 10,
-                            child: Transform.rotate(
-                              angle: -0.2,
-                              child: Opacity(
-                                opacity: 0.7,
-                                child: Text('🛡️', style: TextStyle(fontSize: 32)),
+                            bottom: 5,
+                            child: Container(
+                              width: 60,
+                              height: 25,
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  begin: Alignment.topCenter,
+                                  end: Alignment.bottomCenter,
+                                  colors: [Colors.red.shade400, Colors.red.shade700],
+                                ),
+                                borderRadius: const BorderRadius.only(
+                                  bottomLeft: Radius.circular(30),
+                                  bottomRight: Radius.circular(30),
+                                ),
                               ),
                             ),
                           ),
@@ -399,7 +427,7 @@ class _PetHomeScreenState extends State<PetHomeScreen> {
                           _appearanceLevel.clamp(1, 5),
                           (i) => const Padding(
                             padding: EdgeInsets.symmetric(horizontal: 1),
-                            child: Text('⭐', style: TextStyle(fontSize: 10)),
+                            child: Text('⭐', style: TextStyle(fontSize: 10, fontFamily: 'NotoEmoji')),
                           ),
                         ),
                       ),
@@ -503,11 +531,11 @@ class _PetHomeScreenState extends State<PetHomeScreen> {
     return widgets;
   }
 
-  /// 构建装饰emoji（更清晰可见）
+  /// 构建装饰emoji（更清晰可见）- 使用NotoEmoji字体
   Widget _buildDecorationEmoji(String emoji, double size, {double opacity = 0.8}) {
     return Opacity(
       opacity: opacity,
-      child: Text(emoji, style: TextStyle(fontSize: size)),
+      child: Text(emoji, style: TextStyle(fontSize: size, fontFamily: 'NotoEmoji')),
     );
   }
 
@@ -747,7 +775,6 @@ class _PetHomeScreenState extends State<PetHomeScreen> {
     // ✅ 每次 build 都检查 storage 中的最新值，如果不同就更新 state
     final latestPoints = _storage.getPetUnallocatedPoints();
     if (latestPoints != _unallocatedPoints) {
-      print('🔄 更新: _unallocatedPoints 从 $_unallocatedPoints 更新到 $latestPoints');
       Future.microtask(() {
         if (mounted) {
           setState(() {
@@ -758,8 +785,6 @@ class _PetHomeScreenState extends State<PetHomeScreen> {
     }
 
     final unallocatedPoints = _unallocatedPoints;
-    print('🔍 调试: _unallocatedPoints = $_unallocatedPoints');
-    print('🔍 调试: _storage.getPetUnallocatedPoints() = $latestPoints');
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -864,12 +889,33 @@ class _PetHomeScreenState extends State<PetHomeScreen> {
             children: [
               Icon(Icons.auto_awesome, size: 12, color: AppColors.primary),
               const SizedBox(width: 3),
-              Text(
+              const Text(
                 '我们的记忆',
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w600,
                   color: AppColors.textSecondary,
+                ),
+              ),
+              const Spacer(),
+              GestureDetector(
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const PetMemoryScreen()),
+                  );
+                },
+                child: Row(
+                  children: [
+                    Text(
+                      '查看全部',
+                      style: TextStyle(
+                        fontSize: 10,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                    const Icon(Icons.chevron_right, size: 14, color: AppColors.primary),
+                  ],
                 ),
               ),
             ],
@@ -1383,6 +1429,12 @@ class _PetHomeScreenState extends State<PetHomeScreen> {
     final item = PetShopConfig.getById(owned.itemId);
     if (item == null) return;
     await _storage.removePetOwnedItem(owned.itemId);
+    if (item.effect > 0) {
+      final currentMood = _storage.getPetMoodValue();
+      final newMood = (currentMood + item.effect).clamp(0, 100);
+      await _storage.savePetMoodValue(newMood);
+    }
+    await _storage.addPetIntimacy(2);
     await _loadData();
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(

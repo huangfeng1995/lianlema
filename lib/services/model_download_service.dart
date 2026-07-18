@@ -1,9 +1,8 @@
 import 'dart:io';
-import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as path;
-import 'storage_service.dart';
+import '../utils/storage_service.dart';
 
 /// 模型类型枚举
 enum ModelType {
@@ -51,7 +50,12 @@ class ModelDownloadService {
   factory ModelDownloadService() => _instance;
   ModelDownloadService._internal();
 
-  final StorageService _storage = StorageService();
+  StorageService? _storage;
+
+  Future<StorageService> get _store async {
+    _storage ??= await StorageService.getInstance();
+    return _storage!;
+  }
 
   /// 所有支持的模型列表
   final List<ModelInfo> _models = [
@@ -75,7 +79,8 @@ class ModelDownloadService {
 
   /// 获取当前使用的模型
   Future<ModelInfo?> getCurrentModel() async {
-    final typeIndex = await _storage.getCurrentModelType();
+    final storage = await _store;
+    final typeIndex = storage.getCurrentModelType();
     if (typeIndex == null) return getDefaultModel();
     final type = ModelType.values[typeIndex];
     for (final m in _models) {
@@ -111,7 +116,8 @@ class ModelDownloadService {
     }
     model.status = ModelStatus.notDownloaded;
     model.localPath = null;
-    await _storage.deleteModelStatus(type.index);
+    final storage = await _store;
+    await storage.deleteModelStatus(type.index);
   }
 
   /// 切换使用的模型
@@ -124,7 +130,8 @@ class ModelDownloadService {
       }
     }
     if (model == null || model.status != ModelStatus.downloaded) return;
-    await _storage.setCurrentModelType(type.index);
+    final storage = await _store;
+    await storage.setCurrentModelType(type.index);
   }
 
   /// 下载模型
@@ -189,7 +196,8 @@ class ModelDownloadService {
       await _saveModelStatus(model);
 
       // 设为当前模型
-      await _storage.setCurrentModelType(type.index);
+      final storage = await _store;
+      await storage.setCurrentModelType(type.index);
 
       onComplete?.call();
     } catch (e) {
@@ -223,8 +231,9 @@ class ModelDownloadService {
   /// 校验单个模型状态
   Future<void> _checkModelStatus(ModelInfo model) async {
     // 先从存储读取状态
-    final savedStatus = await _storage.getModelStatus(model.type.index);
-    final savedPath = await _storage.getModelLocalPath(model.type.index);
+    final storage = await _store;
+    final savedStatus = storage.getModelStatus(model.type.index);
+    final savedPath = storage.getModelLocalPath(model.type.index);
 
     if (savedStatus != null && savedPath != null) {
       final file = File(savedPath);
@@ -285,9 +294,10 @@ Qwen2-0.5B 模型下载说明：
 
   /// 保存模型状态到存储
   Future<void> _saveModelStatus(ModelInfo model) async {
-    await _storage.setModelStatus(model.type.index, model.status.index);
+    final storage = await _store;
+    await storage.setModelStatus(model.type.index, model.status.index);
     if (model.localPath != null) {
-      await _storage.setModelLocalPath(model.type.index, model.localPath!);
+      await storage.setModelLocalPath(model.type.index, model.localPath!);
     }
   }
 

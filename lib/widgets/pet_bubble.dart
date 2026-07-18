@@ -388,14 +388,24 @@ class PetBubbleState extends State<PetBubble>
                     : Border.all(
                         color: AppColors.primary.withOpacity( 0.2)),
               ),
-              child: Text(
-                msg.text,
-                style: TextStyle(
-                  fontSize: 14,
-                  color: isUser ? Colors.white : AppColors.textPrimary,
-                  height: 1.4,
-                ),
-              ),
+              child: !isUser
+                  ? TypewriterText(
+                      text: msg.text,
+                      style: TextStyle(
+                        fontSize: 14,
+                        color: AppColors.textPrimary,
+                        height: 1.4,
+                      ),
+                      speed: const Duration(milliseconds: 25),
+                    )
+                  : Text(
+                      msg.text,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        color: Colors.white,
+                        height: 1.4,
+                      ),
+                    ),
             ),
           ),
           if (isUser) const SizedBox(width: 8),
@@ -618,6 +628,74 @@ class PetBubbleState extends State<PetBubble>
 class ChatMessage {
   final String text;
   final bool isUser;
+  final bool isTyping;
 
-  ChatMessage({required this.text, required this.isUser});
+  ChatMessage({required this.text, required this.isUser, this.isTyping = false});
+}
+
+/// 打字机文本效果
+class TypewriterText extends StatefulWidget {
+  final String text;
+  final TextStyle style;
+  final Duration speed;
+  final VoidCallback? onComplete;
+
+  const TypewriterText({
+    super.key,
+    required this.text,
+    required this.style,
+    this.speed = const Duration(milliseconds: 30),
+    this.onComplete,
+  });
+
+  @override
+  State<TypewriterText> createState() => _TypewriterTextState();
+}
+
+class _TypewriterTextState extends State<TypewriterText> {
+  String _displayedText = '';
+  int _currentIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _startTyping();
+  }
+
+  @override
+  void didUpdateWidget(TypewriterText oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.text != widget.text) {
+      _displayedText = '';
+      _currentIndex = 0;
+      _startTyping();
+    }
+  }
+
+  void _startTyping() {
+    if (_currentIndex >= widget.text.length) {
+      widget.onComplete?.call();
+      return;
+    }
+    Future.delayed(widget.speed, () {
+      if (!mounted) return;
+      setState(() {
+        _displayedText = widget.text.substring(0, _currentIndex + 1);
+        _currentIndex++;
+      });
+      if (_currentIndex < widget.text.length) {
+        _startTyping();
+      } else {
+        widget.onComplete?.call();
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      _displayedText,
+      style: widget.style,
+    );
+  }
 }
