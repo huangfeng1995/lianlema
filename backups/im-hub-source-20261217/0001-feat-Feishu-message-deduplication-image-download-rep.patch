@@ -1,0 +1,292 @@
+From 0c19728555ac5a717323649eeebae75c34cc4ede Mon Sep 17 00:00:00 2001
+From: Mada <mada@openclaw.ai>
+Date: Sat, 11 Apr 2026 10:30:05 +0800
+Subject: [PATCH] feat: Feishu - message deduplication, image download, reply
+ API fix, bypassPermissions
+
+- feishu-client: add processedMessages deduplication with TTL
+- feishu-client: add downloadImage() via messageResource.get()
+- feishu-adapter: sendMessage/sendCard use replyToMessage/replyWithCard
+- feishu-adapter: handle image messages, download base64 into prompt
+- cli.ts: use message.id (om_*) not threadId (oc_*) for Feishu replies
+- claude-code agent: --permission-mode bypassPermissions, history limit 3
+---
+ src/cli.ts                                    |  8 ++-
+ src/core/router.ts                            |  2 +-
+ src/plugins/agents/claude-code/index.ts       |  5 +-
+ .../messengers/feishu/feishu-adapter.ts       | 53 +++++++++++-----
+ .../messengers/feishu/feishu-client.ts        | 60 +++++++++++++++++++
+ 5 files changed, 107 insertions(+), 21 deletions(-)
+
+diff --git a/src/cli.ts b/src/cli.ts
+index 5752317..afbaafa 100644
+--- a/src/cli.ts
++++ b/src/cli.ts
+@@ -235,13 +235,14 @@ async function handleMessage(ctx: MessageContext, defaultAgent: string): Promise
+       await stopTyping()
+ 
+       // For Feishu, use cards for better formatting
++      // Feishu reply needs message_id (message.id), not chat_id (message.threadId)
+       if (platform === 'feishu' && messenger.sendCard) {
+         const { CardBuilder } = await import('./plugins/messengers/feishu/card-builder.js')
+         const card = new CardBuilder()
+           .addMarkdown(result)
+           .addAgentBadge(ctx.session?.agent || defaultAgent)
+           .build()
+-        await messenger.sendCard(message.threadId, card)
++        await messenger.sendCard(message.id, card)
+       } else {
+         await messenger.sendMessage(message.threadId, result)
+       }
+@@ -260,13 +261,14 @@ async function handleMessage(ctx: MessageContext, defaultAgent: string): Promise
+         console.log(`[handleMessage] Full response length:`, fullResponse.length)
+ 
+         // For Feishu, use cards for better formatting
++        // Feishu reply needs message_id (message.id), not chat_id (message.threadId)
+         if (platform === 'feishu' && messenger.sendCard) {
+           const { CardBuilder } = await import('./plugins/messengers/feishu/card-builder.js')
+           const card = new CardBuilder()
+             .addMarkdown(fullResponse)
+             .addAgentBadge(ctx.session?.agent || defaultAgent)
+             .build()
+-          await messenger.sendCard(message.threadId, card)
++          await messenger.sendCard(message.id, card)
+         } else {
+           await messenger.sendMessage(message.threadId, fullResponse)
+         }
+@@ -278,7 +280,7 @@ async function handleMessage(ctx: MessageContext, defaultAgent: string): Promise
+     console.error('Error handling message:', error)
+     await stopTyping()
+     await messenger.sendMessage(
+-      message.threadId,
++      message.id,
+       '❌ An error occurred processing your message. Please try again.'
+     )
+   }
+diff --git a/src/core/router.ts b/src/core/router.ts
+index 5b11489..7782793 100644
+--- a/src/core/router.ts
++++ b/src/core/router.ts
+@@ -36,7 +36,7 @@ export function parseMessage(text: string): ParsedMessage {
+   if (cmd === 'status') return { type: 'command', command: 'status' }
+   if (cmd === 'help') return { type: 'command', command: 'help' }
+   if (cmd === 'agents') return { type: 'command', command: 'agents' }
+-  if (cmd === 'new') return { type: 'command', command: 'new' }
++  if (cmd === 'new' || cmd === 'clear') return { type: 'command', command: 'new' }
+ 
+   // Check if it's an agent alias (registered agents take priority over generic commands)
+   const agent = registry.findAgent(cmd)
+diff --git a/src/plugins/agents/claude-code/index.ts b/src/plugins/agents/claude-code/index.ts
+index c87c3ba..161a66d 100644
+--- a/src/plugins/agents/claude-code/index.ts
++++ b/src/plugins/agents/claude-code/index.ts
+@@ -51,7 +51,9 @@ export class ClaudeCodeAdapter implements AgentAdapter {
+       return prompt
+     }
+ 
+-    const historyText = history
++    // Limit to last 3 messages to avoid E2BIG on long conversations
++    const recentHistory = history.slice(-3)
++    const historyText = recentHistory
+       .map(msg => `[${msg.role === 'user' ? 'User' : 'Assistant'}]: ${msg.content}`)
+       .join('\n\n')
+ 
+@@ -67,6 +69,7 @@ Current request: ${prompt}`
+         '--print',
+         '--verbose',
+         '--output-format', 'stream-json',
++        '--permission-mode', 'bypassPermissions',
+         prompt,
+       ], {
+         stdio: ['ignore', 'pipe', 'pipe'],
+diff --git a/src/plugins/messengers/feishu/feishu-adapter.ts b/src/plugins/messengers/feishu/feishu-adapter.ts
+index c9ba557..eea88d5 100644
+--- a/src/plugins/messengers/feishu/feishu-adapter.ts
++++ b/src/plugins/messengers/feishu/feishu-adapter.ts
+@@ -88,20 +88,16 @@ export class FeishuAdapter implements MessengerAdapter {
+     if (!this.client) {
+       throw new Error('Feishu adapter not started')
+     }
+-
+-    // Use card for better formatting
+-    const card = new CardBuilder()
+-      .addMarkdown(text)
+-      .build()
+-
+-    await this.client.sendCard(threadId, card)
++    // threadId here is actually the message_id (from cli.js), use reply
++    await this.client.replyToMessage(threadId, text)
+   }
+ 
+   async sendCard(threadId: string, card: unknown): Promise<void> {
+     if (!this.client) {
+       throw new Error('Feishu adapter not started')
+     }
+-    await this.client.sendCard(threadId, card)
++    // threadId here is actually the message_id (from cli.js), use reply
++    await this.client.replyWithCard(threadId, card)
+   }
+ 
+   async sendTyping(threadId: string, isTyping: boolean): Promise<void> {
+@@ -120,8 +116,6 @@ export class FeishuAdapter implements MessengerAdapter {
+   // ============================================
+ 
+   private async handleFeishuMessage(event: MessageReceiveEvent): Promise<void> {
+-    console.log('[Feishu] Received message event')
+-
+     if (!this.messageHandler) {
+       console.log('[Feishu] No message handler registered')
+       return
+@@ -136,31 +130,58 @@ export class FeishuAdapter implements MessengerAdapter {
+       return
+     }
+ 
++    const messageId = message.message_id || ''
++
+     // Parse message content
+     let text = ''
++    let imageData: string | undefined = undefined
++    let content: Record<string, any> = {}
+     try {
+-      const content = JSON.parse(message.content || '{}')
++      content = JSON.parse(message.content || '{}')
+       text = content.text || ''
+     } catch {
+-      console.log('[Feishu] Failed to parse message content')
+-      return
++      // content remains {}, will check for image_key/file_key below
+     }
+ 
+-    if (!text) {
++    // Handle image messages
++    let isImageMessage = message.message_type === 'image'
++    if (!isImageMessage && !text && (content.image_key || content.file_key)) {
++      isImageMessage = true
++    }
++    if (isImageMessage && !text && this.client) {
++      const fileKey = content.image_key || content.file_key
++      if (fileKey) {
++        try {
++          console.log(`[Feishu] Downloading image: messageId=${messageId}, fileKey=${fileKey}`)
++          imageData = await this.client.downloadImage(messageId, fileKey)
++          const sizeKB = Math.round(imageData.length / 1024)
++          text = `[用户发送了一张图片，大小 ${sizeKB}KB。请分析这张图片的内容并做出回应。图片数据：${imageData}]`
++          console.log(`[Feishu] Image downloaded, size: ${imageData.length} bytes`)
++        } catch (err: any) {
++          console.error('[Feishu] Failed to download image:', err.message || err)
++          text = '[用户发送了一张图片，但下载失败]'
++        }
++      }
++    }
++
++    if (!text && !imageData) {
+       console.log('[Feishu] Empty message text')
+       return
+     }
+ 
+-    console.log('[Feishu] Message:', text)
++    console.log('[Feishu] Message:', text.substring(0, 80))
+ 
+     const msg: Message = {
+-      id: message.message_id || '',
++      id: messageId,
+       threadId: message.chat_id || '',
+       userId: sender.sender_id?.open_id || sender.sender_id?.user_id || 'unknown',
+       text,
+       timestamp: new Date(parseInt(message.create_time || '0')),
+       channelId: this.config?.channelId || 'default',
+     }
++    if (imageData) {
++      (msg as any).imageData = imageData
++    }
+ 
+     const ctx: MessageContext = {
+       message: msg,
+diff --git a/src/plugins/messengers/feishu/feishu-client.ts b/src/plugins/messengers/feishu/feishu-client.ts
+index 7163691..5743c19 100644
+--- a/src/plugins/messengers/feishu/feishu-client.ts
++++ b/src/plugins/messengers/feishu/feishu-client.ts
+@@ -34,6 +34,32 @@ export class FeishuClient {
+   private config: FeishuConfig
+   private eventDispatcher: Lark.EventDispatcher
+   private messageHandler?: MessageHandler
++  // Deduplication: track processed message IDs to avoid duplicate handling
++  private processedMessages = new Map<string, number>()
++  private static readonly PROCESSED_MESSAGE_TTL = 60000 // 1 minute TTL
++
++  private _isMessageProcessed(messageId: string): boolean {
++    if (!messageId) return false
++    return this.processedMessages.has(messageId)
++  }
++
++  private _markMessageProcessed(messageId: string): void {
++    if (!messageId) return
++    this.processedMessages.set(messageId, Date.now())
++    if (this.processedMessages.size > 1000) {
++      this._cleanupProcessedMessages()
++    }
++  }
++
++  private _cleanupProcessedMessages(): void {
++    const now = Date.now()
++    const cutoff = now - FeishuClient.PROCESSED_MESSAGE_TTL
++    for (const [id, timestamp] of this.processedMessages) {
++      if (timestamp < cutoff) {
++        this.processedMessages.delete(id)
++      }
++    }
++  }
+ 
+   constructor(config: FeishuConfig) {
+     this.config = config
+@@ -121,6 +147,32 @@ export class FeishuClient {
+     return response.data
+   }
+ 
++  // ============================================
++  // Image Download
++  // ============================================
++
++  async downloadImage(messageId: string, fileKey: string): Promise<string> {
++    const response = await this.client.im.messageResource.get({
++      path: {
++        message_id: messageId,
++        file_key: fileKey,
++      },
++      params: {
++        type: 'image',
++      },
++    })
++    const stream = response.getReadableStream()
++    if (!stream) {
++      throw new Error('No readable stream from image download')
++    }
++    const chunks: Buffer[] = []
++    for await (const chunk of stream) {
++      chunks.push(chunk as Buffer)
++    }
++    const buffer = Buffer.concat(chunks)
++    return `data:image/jpeg;base64,${buffer.toString('base64')}`
++  }
++
+   // ============================================
+   // WebSocket Long Polling
+   // ============================================
+@@ -129,6 +181,14 @@ export class FeishuClient {
+     // Register event handlers
+     this.eventDispatcher.register({
+       'im.message.receive_v1': async (data: unknown) => {
++        const messageId = (data as any)?.message_id || (data as any)?.message?.message_id
++        if (this._isMessageProcessed(messageId)) {
++          console.log(`[Feishu] Skipping duplicate message: ${messageId}`)
++          return
++        }
++        if (messageId) {
++          this._markMessageProcessed(messageId)
++        }
+         if (this.messageHandler) {
+           await this.messageHandler(data as MessageReceiveEvent)
+         }
+-- 
+2.50.1 (Apple Git-155)
+
