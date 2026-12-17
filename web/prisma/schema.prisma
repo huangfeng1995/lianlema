@@ -1,0 +1,162 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+// 本地开发用 SQLite（本机无 Docker/Postgres）。
+// 字段刻意保持 Postgres 兼容：无 enum、无 Json 原生类型、无 @db. 注解，
+// 上线时只需把 provider 改为 "postgresql" 并指向云端 DATABASE_URL。
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String        @id @default(cuid())
+  phone        String        @unique
+  passwordHash String
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  goal         Goal[]
+  monthlyBosses MonthlyBoss[]
+  levers       DailyLever[]
+  checkIns     CheckIn[]
+  stats        UserStats?
+  badges       Badge[]
+  pet          Pet?
+  petMessages  PetMessage[]
+  petMemories  PetMemory[]
+}
+
+// 宠物：人设 + 心情 + 亲密度 + 偏好 + 自主感信号。
+// mood/wing/importance 用 String 存枚举名（schema 保持 Postgres 兼容，不使用 enum）。
+model Pet {
+  id           String   @id @default(cuid())
+  userId       String   @unique
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name         String   @default("炭炭")
+  type         String   @default("fox")
+  mood         String   @default("calm")
+  moodUpdatedAt DateTime @default(now())
+  consecutiveIdleDays Int @default(0)
+  intimacy     Int      @default(0)
+  tone         String   @default("casual")
+  responseLength String @default("short")
+  useEmoji     Boolean  @default(true)
+  autonomyScore Float   @default(1.0)
+  consecutivePushbackDays Int @default(0)
+  lastPushbackDate String?
+  lastActiveAt  DateTime?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+// 对话历史入库，作为宠物的短期记忆
+model PetMessage {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role      String
+  content   String
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+}
+
+// 长期记忆：纠正、偏好、重要事件。tags 存 JSON 字符串数组
+model PetMemory {
+  id             String   @id @default(cuid())
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type           String   @default("correction")
+  wing           String   @default("preference")
+  importance     String   @default("medium")
+  tags           String   @default("[]")
+  content        String
+  petResponse    String   @default("")
+  correctionNote String?
+  summary        String?
+  createdAt      DateTime @default(now())
+
+  @@index([userId, createdAt])
+}
+
+// 等级/XP/连续天数等汇总，口径见 src/lib/gamification
+model UserStats {
+  id            String   @id @default(cuid())
+  userId        String   @unique
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  level         Int      @default(1)
+  currentXP     Int      @default(0)
+  totalXP       Int      @default(0)
+  streak        Int      @default(0)
+  totalCheckIns Int      @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+// 徽章解锁记录，badgeId 对应 gamification/badges.ts 的 BADGE_DEFINITIONS
+model Badge {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  badgeId    String
+  unlockedAt DateTime @default(now())
+
+  @@unique([userId, badgeId])
+}
+
+// 六组件中的长期部分：反愿景 / 愿景 / 年度目标 / 制约（每人每年一份）
+model Goal {
+  id             String   @id @default(cuid())
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  year           Int
+  antiVision     String   @default("")
+  vision         String   @default("")
+  yearGoal       String   @default("")
+  constraintText String   @default("")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@unique([userId, year])
+}
+
+// 月度 Boss：HP = 当月打卡天数
+model MonthlyBoss {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  year      Int
+  month     Int
+  content   String   @default("")
+  totalDays Int      @default(30)
+  hp        Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, year, month])
+}
+
+// 每日杠杆（WOOP 的 O + P），用户级列表，完成状态由 CheckIn 记录
+model DailyLever {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  obstacle  String   @default("")
+  plan      String   @default("")
+  order     Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// date 用本地 yyyy-MM-dd 字符串，与 Flutter 版口径一致，避免时区坑
+model CheckIn {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  date      String
+  leverIds  String   @default("[]")
+  createdAt DateTime @default(now())
+
+  @@unique([userId, date])
+}

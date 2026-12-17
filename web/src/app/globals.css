@@ -1,0 +1,546 @@
+@import "tailwindcss";
+
+/* 深色模式采用 class 策略：由 layout.tsx 的防闪烁脚本 + ThemeToggle 给 <html> 加 .dark */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ============================================================
+   「练了吗」设计系统 v2 —— 掌机控制台
+   参考感受：Apple 官网的克制排版 + 任天堂的实体按键质感
+   核心原则：少容器、大字号、发光强调、可见的物理层次
+   ============================================================ */
+
+@theme {
+  /* 强调色 ember：streak 火焰橙，主值 600 = #ea580c */
+  --color-ember-50: #fff8f1;
+  --color-ember-100: #ffedd9;
+  --color-ember-200: #ffd7ae;
+  --color-ember-300: #ffb877;
+  --color-ember-400: #ff9440;
+  --color-ember-500: #f97316;
+  --color-ember-600: #ea580c;
+  --color-ember-700: #c2410c;
+  --color-ember-800: #9a3412;
+  --color-ember-900: #7c2d12;
+
+  /* 画布：浅色=温润纸白，深色=近黑微暖 */
+  --color-canvas: #f4f1ea;
+  --color-canvas-deep: #16130f;
+  --color-surface: #ffffff;
+  --color-surface-dark: #211c17;
+
+  /* 排版色阶：暖调 ink 而非冷 neutral */
+  --color-ink-900: #1a1713;
+  --color-ink-600: #57514a;
+  --color-ink-400: #8d857b;
+  --color-ink-200: #d6d0c6;
+
+  --radius-console: 1.75rem;
+
+  /* 字体：系统 UI 字体保证中文与数字在各平台都最优渲染 */
+  --font-sans:
+    -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC",
+    "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+
+  --animate-rise: rise 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-press: press 0.12s ease-out;
+  --animate-check: check 0.32s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  --animate-glow: glow 3.2s ease-in-out infinite;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+/* 按下：按钮像实体键帽一样轻微下沉 */
+@keyframes press {
+  50% {
+    transform: translateY(1px) scale(0.985);
+  }
+}
+@keyframes check {
+  0% {
+    transform: scale(0.2) rotate(-18deg);
+    opacity: 0;
+  }
+  70% {
+    transform: scale(1.18) rotate(4deg);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1) rotate(0);
+    opacity: 1;
+  }
+}
+/* 宠物小窝与 streak 的呼吸感 */
+@keyframes glow {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.9;
+    transform: scale(1.04);
+  }
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    /* 纸面细颗粒：给纯色底一点手账纸的质感，避免大面积死板 */
+    background-image: radial-gradient(
+      circle at 1px 1px,
+      rgb(26 23 19 / 0.045) 1px,
+      transparent 0
+    );
+    background-size: 4px 4px;
+  }
+  .dark body {
+    background-image: radial-gradient(
+      circle at 1px 1px,
+      rgb(255 255 255 / 0.035) 1px,
+      transparent 0
+    );
+  }
+  /* 数字统一等宽，跳动时不抖动 */
+  .tnum {
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum";
+  }
+}
+
+@layer components {
+  /* ---------- 表面：几乎不用，靠留白与发丝线分层 ---------- */
+  .surface {
+    background-color: #ffffff;
+    border-radius: var(--radius-console);
+    /* 极轻的双层阴影模拟纸面厚度，而非灰色光晕 */
+    box-shadow:
+      0 1px 1px rgb(26 23 19 / 0.03),
+      0 12px 32px -20px rgb(26 23 19 / 0.18);
+  }
+  .dark .surface {
+    background-color: #211c17;
+    box-shadow:
+      inset 0 0 0 1px rgb(255 255 255 / 0.07),
+      0 16px 40px -24px rgb(0 0 0 / 0.7);
+  }
+
+  /* 发丝线：比 border 更轻，用于列表分隔 */
+  .hairline {
+    border-color: rgb(26 23 19 / 0.08);
+  }
+  .dark .hairline {
+    border-color: rgb(255 255 255 / 0.08);
+  }
+
+  /* ---------- 主行动键：实体键帽 ---------- */
+  .key-primary {
+    position: relative;
+    display: flex;
+    min-height: 52px;
+    width: 100%;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border-radius: 1rem;
+    background-image: linear-gradient(180deg, #f97316, #ea580c);
+    font-size: 1rem;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    color: #fff;
+    /* 底边高光 = 键帽厚度，按下时由 .key-primary:active 压平 */
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.28),
+      0 4px 0 0 #b8470b,
+      0 12px 22px -10px rgb(234 88 12 / 0.55);
+    transition:
+      box-shadow 0.14s ease,
+      transform 0.14s ease,
+      filter 0.14s ease;
+  }
+  .key-primary:hover {
+    filter: brightness(1.04);
+  }
+  .key-primary:active {
+    /* 下沉：位移吃掉底边厚度 + 阴影收窄 */
+    transform: translateY(3px);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.22),
+      0 1px 0 0 #b8470b,
+      0 4px 10px -6px rgb(234 88 12 / 0.5);
+  }
+  .key-primary:disabled {
+    filter: grayscale(0.5);
+    opacity: 0.55;
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.15);
+    transform: none;
+  }
+  .dark .key-primary {
+    background-image: linear-gradient(180deg, #fb923c, #f97316);
+    color: #1a1206;
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.35),
+      0 4px 0 0 #9a3412,
+      0 14px 30px -12px rgb(249 115 22 / 0.45);
+  }
+  .dark .key-primary:active {
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.3),
+      0 1px 0 0 #9a3412,
+      0 4px 12px -6px rgb(249 115 22 / 0.4);
+  }
+
+  /* ---------- 次级键：描边键帽 ---------- */
+  .key-secondary {
+    display: flex;
+    min-height: 48px;
+    width: 100%;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    border-radius: 1rem;
+    background-color: #ffffff;
+    font-size: 0.9375rem;
+    font-weight: 500;
+    color: #57514a;
+    box-shadow:
+      inset 0 0 0 1px rgb(26 23 19 / 0.1),
+      0 2px 0 0 rgb(26 23 19 / 0.07);
+    transition:
+      box-shadow 0.14s ease,
+      transform 0.14s ease,
+      color 0.14s ease;
+  }
+  .key-secondary:hover {
+    color: #c2410c;
+    box-shadow:
+      inset 0 0 0 1px rgb(234 88 12 / 0.35),
+      0 2px 0 0 rgb(26 23 19 / 0.07);
+  }
+  .key-secondary:active {
+    transform: translateY(2px);
+    box-shadow: inset 0 0 0 1px rgb(234 88 12 / 0.35);
+  }
+  .dark .key-secondary {
+    background-color: #211c17;
+    color: #d6d0c6;
+    box-shadow:
+      inset 0 0 0 1px rgb(255 255 255 / 0.1),
+      0 2px 0 0 rgb(0 0 0 / 0.4);
+  }
+  .dark .key-secondary:hover {
+    color: #ffb877;
+    box-shadow:
+      inset 0 0 0 1px rgb(249 115 22 / 0.4),
+      0 2px 0 0 rgb(0 0 0 / 0.4);
+  }
+
+  /* ---------- 幽灵元素：主题切换、返回等，不喧宾夺主 ---------- */
+  .key-ghost {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+    justify-content: center;
+    border-radius: 9999px;
+    padding: 0 0.75rem;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: #8d857b;
+    transition:
+      background-color 0.16s ease,
+      color 0.16s ease;
+  }
+  .key-ghost:hover {
+    background-color: rgb(26 23 19 / 0.06);
+    color: #1a1713;
+  }
+  .dark .key-ghost {
+    color: #8d857b;
+  }
+  .dark .key-ghost:hover {
+    background-color: rgb(255 255 255 / 0.08);
+    color: #f4f1ea;
+  }
+
+  /* ---------- 输入框：聚焦时像被点亮的屏幕 ---------- */
+  .field {
+    width: 100%;
+    border-radius: 0.875rem;
+    background-color: #ffffff;
+    padding: 0.8125rem 1rem;
+    font-size: 1rem;
+    color: #1a1713;
+    outline: none;
+    box-shadow: inset 0 0 0 1px rgb(26 23 19 / 0.12);
+    transition: box-shadow 0.18s ease;
+  }
+  .field::placeholder {
+    color: #8d857b;
+  }
+  .field:focus {
+    box-shadow:
+      inset 0 0 0 2px #f97316,
+      0 0 0 4px rgb(249 115 22 / 0.14);
+  }
+  .dark .field {
+    background-color: #211c17;
+    color: #f4f1ea;
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.12);
+  }
+  .dark .field:focus {
+    box-shadow:
+      inset 0 0 0 2px #f97316,
+      0 0 0 4px rgb(249 115 22 / 0.2);
+  }
+
+  /* ---------- 进度条：细长发光条，不再是灰底粗条 ---------- */
+  .meter {
+    height: 8px;
+    overflow: hidden;
+    border-radius: 9999px;
+    background-color: rgb(26 23 19 / 0.08);
+  }
+  .dark .meter {
+    background-color: rgb(255 255 255 / 0.09);
+  }
+  .meter > i {
+    display: block;
+    height: 100%;
+    border-radius: 9999px;
+    transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  /* ---------- Boss 控制台面板：游戏机 UI 的核心母题 ---------- */
+  .console-panel {
+    position: relative;
+    overflow: hidden;
+    border-radius: var(--radius-console);
+    /* 深色面板在两种主题下都是深色，像一台实体设备 */
+    background-image: linear-gradient(160deg, #2b211c, #191411 62%);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.1),
+      inset 0 0 0 1px rgb(255 255 255 / 0.06),
+      0 20px 40px -22px rgb(26 23 19 / 0.5);
+  }
+  .console-panel::after {
+    /* 顶部一道高光，模拟面板弧面反光 */
+    content: "";
+    position: absolute;
+    inset: 0 0 auto;
+    height: 45%;
+    background-image: linear-gradient(
+      180deg,
+      rgb(255 255 255 / 0.07),
+      transparent
+    );
+    pointer-events: none;
+  }
+
+  /* Boss 血条：分段式，像游戏里被打的血槽 */
+  .hp-bar {
+    display: flex;
+    gap: 3px;
+    height: 14px;
+  }
+  .hp-bar > span {
+    flex: 1;
+    border-radius: 2px;
+    background-color: rgb(255 255 255 / 0.12);
+    transition: background-color 0.35s ease;
+  }
+  .hp-bar > span[data-on="true"] {
+    background-image: linear-gradient(180deg, #fb7185, #e11d48);
+    box-shadow: 0 0 8px rgb(225 29 72 / 0.5);
+  }
+  .hp-bar[data-clear="true"] > span[data-on="true"] {
+    background-image: linear-gradient(180deg, #4ade80, #16a34a);
+    box-shadow: 0 0 8px rgb(22 163 74 / 0.5);
+  }
+
+  /* ---------- 徽章章体 ---------- */
+  .medal {
+    display: flex;
+    aspect-ratio: 1;
+    width: 100%;
+    align-items: center;
+    justify-content: center;
+    border-radius: 9999px;
+    font-size: 1.375rem;
+    line-height: 1;
+  }
+  .medal[data-locked="true"] {
+    background-color: rgb(26 23 19 / 0.05);
+    box-shadow: inset 0 0 0 1px rgb(26 23 19 / 0.07);
+    filter: grayscale(1);
+    opacity: 0.4;
+  }
+  .dark .medal[data-locked="true"] {
+    background-color: rgb(255 255 255 / 0.04);
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.06);
+  }
+  .medal[data-unlocked="true"] {
+    box-shadow:
+      inset 0 0 0 2px #fbbf24,
+      0 6px 16px -8px rgb(251 191 36 / 0.7);
+  }
+
+  /* ---------- 宠物小窝：柔光球体 ---------- */
+  .nest {
+    position: relative;
+    display: flex;
+    width: 8rem;
+    height: 8rem;
+    align-items: center;
+    justify-content: center;
+    border-radius: 9999px;
+    background-image: radial-gradient(
+      circle at 50% 35%,
+      rgb(255 255 255 / 0.95),
+      rgb(255 237 217 / 0.6) 55%,
+      rgb(249 115 22 / 0.14) 100%
+    );
+    box-shadow:
+      inset 0 -6px 18px rgb(234 88 12 / 0.12),
+      0 18px 40px -18px rgb(234 88 12 / 0.45);
+  }
+  .dark .nest {
+    background-image: radial-gradient(
+      circle at 50% 35%,
+      rgb(255 255 255 / 0.14),
+      rgb(249 115 22 / 0.16) 60%,
+      rgb(249 115 22 / 0.04) 100%
+    );
+    box-shadow:
+      inset 0 0 0 1px rgb(255 255 255 / 0.08),
+      0 18px 44px -18px rgb(249 115 22 / 0.35);
+  }
+  .nest::before {
+    content: "";
+    position: absolute;
+    inset: -14%;
+    border-radius: 9999px;
+    background-image: radial-gradient(
+      circle,
+      rgb(249 115 22 / 0.22),
+      transparent 68%
+    );
+    animation: var(--animate-glow);
+    pointer-events: none;
+  }
+
+  /* ---------- 分段开关（报告周期） ---------- */
+  .switch {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 2px;
+    border-radius: 9999px;
+    padding: 3px;
+    background-color: rgb(26 23 19 / 0.07);
+  }
+  .dark .switch {
+    background-color: rgb(255 255 255 / 0.07);
+  }
+  .switch > button {
+    position: relative;
+    z-index: 1;
+    min-height: 44px;
+    border-radius: 9999px;
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: #8d857b;
+    transition:
+      color 0.2s ease,
+      background-color 0.2s ease,
+      box-shadow 0.2s ease;
+  }
+  .switch > button[data-on="true"] {
+    background-color: #ffffff;
+    color: #1a1713;
+    font-weight: 600;
+    box-shadow:
+      0 1px 2px rgb(26 23 19 / 0.12),
+      0 4px 10px -4px rgb(26 23 19 / 0.2);
+  }
+  .dark .switch > button[data-on="true"] {
+    background-color: #3a322b;
+    color: #f4f1ea;
+    box-shadow:
+      0 1px 2px rgb(0 0 0 / 0.4),
+      0 4px 12px -4px rgb(0 0 0 / 0.5);
+  }
+  .switch > button[data-on="false"]:hover {
+    color: #1a1713;
+  }
+  .dark .switch > button[data-on="false"]:hover {
+    color: #f4f1ea;
+  }
+
+  /* ---------- 聊天气泡 ---------- */
+  .bubble {
+    max-width: 82%;
+    white-space: pre-wrap;
+    padding: 0.625rem 0.875rem;
+    font-size: 0.9375rem;
+    line-height: 1.55;
+  }
+  .bubble[data-who="pet"] {
+    border-radius: 1.125rem 1.125rem 0.375rem 1.125rem;
+    background-color: rgb(26 23 19 / 0.055);
+    color: #1a1713;
+  }
+  .dark .bubble[data-who="pet"] {
+    background-color: rgb(255 255 255 / 0.07);
+    color: #f4f1ea;
+  }
+  .bubble[data-who="me"] {
+    border-radius: 1.125rem 1.125rem 1.125rem 0.375rem;
+    background-image: linear-gradient(180deg, #f97316, #ea580c);
+    color: #fff;
+  }
+  .dark .bubble[data-who="me"] {
+    background-image: linear-gradient(180deg, #fb923c, #f97316);
+    color: #1a1206;
+  }
+
+  /* ---------- 统计大数字（报告页） ---------- */
+  .figure {
+    font-size: clamp(2rem, 9vw, 2.75rem);
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -0.03em;
+  }
+  /* 小标签：Apple 风格的全大写微标签 */
+  .eyebrow {
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: #8d857b;
+  }
+}
+
+/* 所有动效包在降级偏好之外 */
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+  .motion-rise {
+    animation: var(--animate-rise);
+  }
+  .motion-check {
+    animation: var(--animate-check);
+  }
+  .motion-press {
+    animation: var(--animate-press);
+  }
+}
